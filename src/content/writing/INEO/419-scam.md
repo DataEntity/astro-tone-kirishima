@@ -1,3 +1,17 @@
+---
+title: 419 詐騙郵件
+description: 沒想到現在還有這種詐騙郵件,還好只是寄到專門用來聯絡的 alias。
+locale: zh-cn
+publishedAt: 2026-12-04
+author: Kirishima
+tags:
+  - INEO
+featured: false
+draft: false
+comments: false
+column: 潦草的一言与吐槽
+columnOrder: 5
+---
 
 逗樂了,沒想到現在還有這種詐騙郵件,還好只是在專門用於郵箱聯繫郵箱的alias收到郵件,如果是用於註冊帳號的郵箱收到這郵件我得氣死
 
