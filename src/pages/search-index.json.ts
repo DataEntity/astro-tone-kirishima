@@ -1,17 +1,22 @@
-import { getPublishedWriting, writingPath } from "../lib/content";
+import { excerpt, getPublishedWriting, writingPath } from "../lib/content";
+
+const snippetLimit = 600;
+
+function searchSnippet(body: string | undefined) {
+  const text = excerpt(body ?? "", snippetLimit);
+  return text.length > snippetLimit ? text.slice(0, snippetLimit) : text;
+}
 
 export async function GET() {
   const entries = await getPublishedWriting();
   return new Response(
     JSON.stringify(
       entries.map((entry) => ({
-        id: entry.id,
+        url: writingPath(entry),
         title: entry.data.title,
         description: entry.data.description,
         tags: entry.data.tags,
-        locale: entry.data.locale,
-        url: writingPath(entry),
-        text: entry.body ?? "",
+        excerpt: searchSnippet(entry.body),
       })),
     ),
     { headers: { "Content-Type": "application/json; charset=utf-8" } },

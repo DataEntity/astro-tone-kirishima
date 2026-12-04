@@ -1,71 +1,209 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import PostCard from "../components/blog/PostCard.astro";
-import { getPublishedWriting } from "../lib/content";
+import { getPublishedWriting, writingPath } from "../lib/content";
+import { sitePath } from "../lib/urls";
+
 const writing = await getPublishedWriting();
-const query = Astro.url.searchParams.get("q")?.trim() ?? "";
-const normalizedQuery = query.toLowerCase();
-const matches = (entry: (typeof writing)[number]) =>
-  !normalizedQuery ||
-  `${entry.data.title} ${entry.data.description} ${entry.data.tags.join(" ")} ${entry.body ?? ""}`
-    .toLowerCase()
-    .includes(normalizedQuery);
+const searchIndexUrl = sitePath("/search-index.json");
 ---
 
-<BaseLayout title="搜索 · Aeschion" description="搜索标题、摘要、正文和标签。"
-  ><section class="search-page narrow">
-    <p class="eyebrow">Search</p><h1>从已经写下的，继续往前找。</h1><input
-      id="search"
-      type="search"
-      value={query}
-      placeholder="搜索文章与标签"
-      autocomplete="off"
-    /><p id="status" class="muted">{query ? `${writing.filter(matches).length} 个结果` : "输入关键词开始搜索。"}</p><div
-      id="results"
-      class="list">
+<BaseLayout title="搜索 · Aeschion" description="搜索标题、摘要、标签和正文片段。">
+  <section class="search-page narrow" data-search-index={searchIndexUrl}>
+    <p class="eyebrow">Search</p>
+    <h1>从已经写下的，继续往前找。</h1>
+    <input id="search" type="search" placeholder="搜索文章与标签" autocomplete="off" />
+    <p id="status" class="muted">输入关键词开始搜索。</p>
+    <div id="results" class="list">
       {
         writing.map((entry) => (
-          <div
-            data-search-item
-            data-text={`${entry.data.title} ${entry.data.description} ${entry.data.tags.join(" ")} ${entry.body ?? ""}`}
-            hidden={!matches(entry)}>
+          <div data-search-item data-url={writingPath(entry)}>
             <PostCard entry={entry} />
           </div>
         ))
       }
     </div>
-  </section></BaseLayout
->
+  </section>
+</BaseLayout>
+
 <script>
+  type SearchRecord = {
+    url: string;
+    title: string;
+    description: string;
+    tags: string[];
+    excerpt: string;
+  };
+
+  type SearchCache = {
+    url: string;
+    settled: boolean;
+    records: SearchRecord[] | null;
+    promise: Promise<SearchRecord[] | null>;
+  };
+
+  const searchCacheKey = "__fourfoldSearchIndex";
+  const searchListenerKey = "__fourfoldSearchListener";
+  const debounceMs = 150;
+
+  function normalizePath(url: string) {
+    try {
+      const path = new URL(url, "https://search.local").pathname;
+      return path.length > 1 ? path.replace(/\/+$/, "") : path;
+    } catch {
+      return url;
+    }
+  }
+
+  function normalizeIndex(data: unknown): SearchRecord[] | null {
+    if (!Array.isArray(data)) return null;
+    return data.flatMap((entry) => {
+      if (!entry || typeof entry !== "object") return [];
+      const row = entry as Record<string, unknown>;
+      if (typeof row.url !== "string" || !row.url) return [];
+      const tags = Array.isArray(row.tags) ? row.tags.filter((tag): tag is string => typeof tag === "string") : [];
+      return [
+        {
+          url: row.url,
+          title: typeof row.title === "string" ? row.title : "",
+          description: typeof row.description === "string" ? row.description : "",
+          tags,
+          excerpt: typeof row.excerpt === "string" ? row.excerpt : "",
+        },
+      ];
+    });
+  }
+
+  function loadSearchIndex(url: string) {
+    const win = window as Window & { [searchCacheKey]?: SearchCache };
+    const existing = win[searchCacheKey];
+    if (existing?.url === url) return existing;
+    const cache: SearchCache = {
+      url,
+      settled: false,
+      records: null,
+      promise: Promise.resolve(null),
+    };
+    cache.promise = fetch(url)
+      .then(async (response) => {
+        if (!response.ok) throw new Error(String(response.status));
+        const records = normalizeIndex(await response.json());
+        if (!records) throw new Error("invalid search index");
+        return records;
+      })
+      .then((records) => {
+        cache.records = records;
+        cache.settled = true;
+        return records;
+      })
+      .catch(() => {
+        cache.records = null;
+        cache.settled = true;
+        return null;
+      });
+    win[searchCacheKey] = cache;
+    return cache;
+  }
+
+  function cardHaystack(item: HTMLElement) {
+    const title = item.querySelector("h3")?.textContent ?? "";
+    const description = item.querySelector("p")?.textContent ?? "";
+    const tags = [...item.querySelectorAll("a.tag")]
+      .map((anchor) => (anchor.textContent ?? "").replace(/^#/, "").trim())
+      .join(" ");
+    return `${title} ${description} ${tags}`;
+  }
+
   const bindSearch = () => {
     const input = document.querySelector<HTMLInputElement>("#search");
     const status = document.querySelector<HTMLElement>("#status");
-    if (!input || input.dataset.searchBound === "true") return;
+    const results = document.querySelector<HTMLElement>("#results");
+    if (!input || !status || !results || input.dataset.searchBound === "true") return;
     input.dataset.searchBound = "true";
-    const items = [...document.querySelectorAll<HTMLElement>("[data-search-item]")];
-    const updateResults = () => {
-      const q = input.value.trim().toLowerCase();
+
+    const items = [...results.querySelectorAll<HTMLElement>("[data-search-item]")];
+    const indexUrl = input.closest<HTMLElement>("[data-search-index]")?.dataset.searchIndex ?? "";
+    const cache = indexUrl
+      ? loadSearchIndex(indexUrl)
+      : { url: "", settled: true, records: null, promise: Promise.resolve(null) };
+    let byUrl = new Map<string, SearchRecord>();
+    let timer = 0;
+    let composing = false;
+
+    const remember = (records: SearchRecord[] | null) => {
+      byUrl = new Map((records ?? []).map((record) => [normalizePath(record.url), record]));
+    };
+    if (cache.settled) remember(cache.records);
+
+    const render = () => {
+      if (!input.isConnected) return;
+      const query = input.value.trim();
+      const next = new URL(location.href);
+      if (query) next.searchParams.set("q", query);
+      else next.searchParams.delete("q");
+      if (next.search !== location.search) history.replaceState(history.state, "", `${next.pathname}${next.search}${next.hash}`);
+
+      if (!query) {
+        items.forEach((item) => {
+          item.hidden = false;
+        });
+        status.textContent = "输入关键词开始搜索。";
+        return;
+      }
+
+      if (!cache.settled) {
+        status.textContent = "正在载入搜索…";
+        return;
+      }
+
+      const needle = query.toLowerCase();
       let count = 0;
       items.forEach((item) => {
-        const show = !q || Boolean(item.dataset.text?.toLowerCase().includes(q));
+        const record = cache.records ? byUrl.get(normalizePath(item.dataset.url ?? "")) : undefined;
+        const haystack = record
+          ? `${record.title} ${record.description} ${record.tags.join(" ")} ${record.excerpt}`
+          : cardHaystack(item);
+        const show = haystack.toLowerCase().includes(needle);
         item.hidden = !show;
-        if (show) count++;
+        if (show) count += 1;
       });
-      if (status) status.textContent = q ? `${count} 个结果` : "输入关键词开始搜索。";
+      status.textContent =
+        cache.records === null ? `${count} 个结果。是否有你想要的？` : `${count} 个结果`;
     };
-    input.addEventListener("input", () => {
-      updateResults();
-      const q = input.value.trim().toLowerCase();
-      const url = new URL(location.href);
-      q ? url.searchParams.set("q", q) : url.searchParams.delete("q");
-      history.replaceState(history.state, "", url);
+
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(render, debounceMs);
+    };
+
+    input.value = new URL(location.href).searchParams.get("q") ?? "";
+    input.addEventListener("compositionstart", () => {
+      composing = true;
     });
-    const initialQuery = new URL(location.href).searchParams.get("q") ?? "";
-    if (initialQuery) input.value = initialQuery;
-    updateResults();
+    input.addEventListener("compositionend", () => {
+      composing = false;
+      schedule();
+    });
+    input.addEventListener("input", () => {
+      if (!composing) schedule();
+    });
+
+    if (cache.settled) render();
+    else {
+      if (input.value.trim()) status.textContent = "正在载入搜索…";
+      void cache.promise.then((records) => {
+        remember(records);
+        if (input.isConnected) render();
+      });
+    }
   };
+
+  const win = window as Window & { [searchListenerKey]?: boolean };
+  if (!win[searchListenerKey]) {
+    win[searchListenerKey] = true;
+    document.addEventListener("astro:page-load", bindSearch);
+  }
   bindSearch();
-  document.addEventListener("astro:page-load", bindSearch);
 </script>
 <style>
   .search-page {
