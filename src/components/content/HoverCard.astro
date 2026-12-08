@@ -1,0 +1,367 @@
+---
+interface Props {
+  text?: string;
+}
+
+const { text } = Astro.props;
+const panelId = `hover-card-${crypto.randomUUID()}`;
+---
+
+<span class="hover-card" data-hover-card>
+  <button
+    type="button"
+    class="hover-card__trigger"
+    data-hover-trigger
+    aria-expanded="false"
+    aria-controls={panelId}
+  >
+    {text !== undefined ? text : <slot name="trigger" />}
+  </button>
+  <template data-hover-template>
+    <div id={panelId} class="hover-card__pop" data-hover-panel hidden>
+      <div class="hover-card__panel">
+        <slot />
+      </div>
+    </div>
+  </template>
+</span>
+
+<script>
+  const CLOSE_MS = 180;
+  const TOUCH_GUARD_MS = 800;
+
+  type Card = {
+    root: HTMLElement;
+    trigger: HTMLButtonElement;
+    panel: HTMLElement;
+    timer: number;
+    pinned: boolean;
+    hold: boolean;
+    overRoot: boolean;
+    overPanel: boolean;
+    observer: ResizeObserver;
+  };
+
+  const cards = new Set<Card>();
+  let touchedAt = 0;
+  let watching = false;
+
+  const afterTouch = () => performance.now() - touchedAt < TOUCH_GUARD_MS;
+
+  const engaged = (card: Card) => {
+    if (card.hold) return false;
+    const active = document.activeElement;
+    return (
+      card.pinned ||
+      card.overRoot ||
+      card.overPanel ||
+      card.root.matches(':hover') ||
+      card.panel.matches(':hover') ||
+      card.root.contains(active) ||
+      card.panel.contains(active)
+    );
+  };
+
+  const place = (card: Card) => {
+    const { trigger, panel } = card;
+    const margin = 8;
+    panel.classList.remove('is-above');
+    panel.style.left = '0px';
+    panel.style.top = '0px';
+    const popWidth = panel.offsetWidth;
+    const popHeight = panel.offsetHeight;
+    const triggerRect = trigger.getBoundingClientRect();
+    let left = triggerRect.left - 10;
+    if (left + popWidth > window.innerWidth - margin) {
+      left = window.innerWidth - margin - popWidth;
+    }
+    if (left < margin) left = margin;
+    const spaceBelow = window.innerHeight - triggerRect.bottom;
+    const spaceAbove = triggerRect.top;
+    const openAbove = spaceBelow < popHeight && spaceAbove > spaceBelow;
+    let top = triggerRect.bottom;
+    if (openAbove) {
+      panel.classList.add('is-above');
+      top = triggerRect.top - popHeight;
+    }
+    panel.style.left = `${Math.round(left)}px`;
+    panel.style.top = `${Math.round(top)}px`;
+  };
+
+  const show = (card: Card) => {
+    window.clearTimeout(card.timer);
+    if (card.hold) return;
+    card.panel.hidden = false;
+    card.root.classList.add('is-open');
+    card.trigger.setAttribute('aria-expanded', 'true');
+    place(card);
+  };
+
+  const hide = (card: Card) => {
+    window.clearTimeout(card.timer);
+    card.root.classList.remove('is-open');
+    card.trigger.setAttribute('aria-expanded', 'false');
+    card.panel.hidden = true;
+    card.panel.classList.remove('is-above');
+  };
+
+  const scheduleHide = (card: Card) => {
+    window.clearTimeout(card.timer);
+    card.timer = window.setTimeout(() => {
+      if (!card.root.isConnected) {
+        destroy(card);
+        return;
+      }
+      if (engaged(card)) return;
+      card.hold = false;
+      hide(card);
+    }, CLOSE_MS);
+  };
+
+  const destroy = (card: Card) => {
+    window.clearTimeout(card.timer);
+    card.observer.disconnect();
+    card.panel.remove();
+    cards.delete(card);
+  };
+
+  const covers = (card: Card, node: Node | null) =>
+    !!node && (card.root.contains(node) || card.panel.contains(node));
+
+  const bindCard = (root: HTMLElement) => {
+    if (root.dataset.hoverBound === 'true') return;
+    const trigger = root.querySelector<HTMLButtonElement>('[data-hover-trigger]');
+    const template = root.querySelector('template');
+    if (!trigger || !(template instanceof HTMLTemplateElement)) return;
+    const panel = template.content.querySelector<HTMLElement>('[data-hover-panel]');
+    if (!panel) return;
+    document.body.append(panel);
+    template.remove();
+    root.dataset.hoverBound = 'true';
+
+    const card = {
+      root,
+      trigger,
+      panel,
+      timer: 0,
+      pinned: false,
+      hold: false,
+      overRoot: false,
+      overPanel: false,
+    } as Card;
+    card.observer = new ResizeObserver(() => {
+      if (!panel.hidden) place(card);
+    });
+    card.observer.observe(panel);
+    cards.add(card);
+
+    const watchPointer = (target: HTMLElement, mark: (over: boolean) => void) => {
+      target.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'touch' || afterTouch()) return;
+        mark(true);
+        card.hold = false;
+        show(card);
+      });
+      target.addEventListener('pointerleave', (event) => {
+        if (event.pointerType === 'touch' || afterTouch()) return;
+        mark(false);
+        const next = event.relatedTarget;
+        if (next instanceof Node && covers(card, next)) return;
+        scheduleHide(card);
+      });
+    };
+
+    watchPointer(root, (over) => {
+      card.overRoot = over;
+    });
+    watchPointer(panel, (over) => {
+      card.overPanel = over;
+    });
+
+    const watchFocus = (target: HTMLElement) => {
+      target.addEventListener('focusin', () => {
+        show(card);
+      });
+      target.addEventListener('focusout', () => {
+        window.setTimeout(() => {
+          if (!engaged(card)) card.hold = false;
+          scheduleHide(card);
+        }, 0);
+      });
+    };
+
+    watchFocus(root);
+    watchFocus(panel);
+
+    trigger.addEventListener('pointerup', (event) => {
+      if (event.pointerType !== 'touch') return;
+      if (card.pinned && !card.panel.hidden) {
+        card.pinned = false;
+        card.hold = true;
+        hide(card);
+        return;
+      }
+      card.pinned = true;
+      card.hold = false;
+      show(card);
+    });
+
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || panel.hidden) return;
+      event.preventDefault();
+      event.stopPropagation();
+      card.pinned = false;
+      card.overRoot = false;
+      card.overPanel = false;
+      card.hold = true;
+      hide(card);
+      trigger.focus();
+    };
+    root.addEventListener('keydown', onEscape);
+    panel.addEventListener('keydown', onEscape);
+  };
+
+  const bindHoverCards = () => {
+    cards.forEach((card) => {
+      if (card.root.isConnected) return;
+      destroy(card);
+    });
+    document.querySelectorAll<HTMLElement>('[data-hover-card]').forEach(bindCard);
+  };
+
+  const watch = () => {
+    if (watching) return;
+    watching = true;
+    document.addEventListener(
+      'touchstart',
+      () => {
+        touchedAt = performance.now();
+      },
+      { capture: true, passive: true },
+    );
+    const reposition = () => {
+      cards.forEach((card) => {
+        if (!card.root.isConnected) {
+          destroy(card);
+          return;
+        }
+        if (!card.panel.hidden) place(card);
+      });
+    };
+    window.addEventListener('resize', reposition);
+    window.addEventListener('scroll', reposition, true);
+    document.addEventListener('pointerdown', (event) => {
+      const target = event.target;
+      cards.forEach((card) => {
+        if (!card.root.isConnected) {
+          destroy(card);
+          return;
+        }
+        if (target instanceof Node && covers(card, target)) return;
+        card.pinned = false;
+        card.overRoot = false;
+        card.overPanel = false;
+        hide(card);
+      });
+    });
+    document.addEventListener('astro:before-swap', () => {
+      cards.forEach(destroy);
+    });
+  };
+
+  watch();
+  bindHoverCards();
+  document.addEventListener('astro:page-load', bindHoverCards);
+</script>
+
+<style>
+  .hover-card {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: baseline;
+  }
+
+  .hover-card__trigger {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    line-height: inherit;
+    text-align: inherit;
+    cursor: help;
+    appearance: none;
+    text-decoration-line: underline;
+    text-decoration-style: dotted;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 0.22em;
+    text-decoration-thickness: 1px;
+  }
+
+  .hover-card.is-open .hover-card__trigger,
+  .hover-card__trigger:hover {
+    color: var(--accent);
+  }
+
+  .hover-card__pop {
+    position: fixed;
+    z-index: 40;
+    box-sizing: border-box;
+    width: min(18.5rem, calc(100vw - 1.5rem));
+    margin: 0;
+    padding: 10px 10px 0;
+  }
+
+  .hover-card__pop[hidden] {
+    display: none;
+  }
+
+  .hover-card__pop.is-above {
+    padding: 0 10px 10px;
+  }
+
+  .hover-card__panel {
+    display: block;
+    max-height: min(20rem, 70vh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 16px 40px rgb(0 0 0 / 0.12);
+    font-size: 0.95rem;
+    font-weight: 400;
+    line-height: 1.6;
+    letter-spacing: normal;
+    text-align: start;
+    text-transform: none;
+    white-space: normal;
+    cursor: auto;
+  }
+
+  .hover-card__panel :global(p),
+  .hover-card__panel :global(ul),
+  .hover-card__panel :global(ol) {
+    margin: 0.45rem 0;
+  }
+
+  .hover-card__panel :global(p:first-child),
+  .hover-card__panel :global(ul:first-child),
+  .hover-card__panel :global(ol:first-child) {
+    margin-top: 0;
+  }
+
+  .hover-card__panel :global(p:last-child),
+  .hover-card__panel :global(ul:last-child),
+  .hover-card__panel :global(ol:last-child) {
+    margin-bottom: 0;
+  }
+
+  .hover-card__panel :global(a) {
+    color: var(--accent);
+  }
+</style>

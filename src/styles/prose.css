@@ -8,6 +8,9 @@
 .prose pre { padding: 1rem; overflow-x: auto; border: 1px solid var(--line); background: var(--soft); }
 .prose code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em; }
 .prose :not(pre) > code { padding: .1em .3em; background: var(--soft); }
+.prose table { width: 100%; margin: 1.2rem 0 1.6rem; border-collapse: collapse; font-size: .92rem; line-height: 1.45; }
+.prose th, .prose td { padding: .7rem .45rem; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; overflow-wrap: normal; }
+.prose thead th { font: 700 .72rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; color: var(--accent); }
 
 /* Long-running project dossiers (HTML-in-MD) */
 .prose .dossier { margin-top: .5rem; }
