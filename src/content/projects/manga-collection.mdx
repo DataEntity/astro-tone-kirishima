@@ -80,29 +80,42 @@ export const koeVolumes = [
   ['7', '9789863824633', '978-986-382-463-3'],
 ];
 
+{/*
+添加收藏時：
+- 類型只填已確認的：漫畫、小說、遊戲、導覽。未確認的不作推定。
+- 幸運☆星的後續與外傳放在幸運☆星區段內，依出版時間由早到晚排列。
+*/}
+
 # 漫画收藏档案
 
-| 系列 | 作品 | 卷册 / 版本 | 状态(ISBN) |
-| --- | --- | --- | --- |
-| 幸运☆星 | 《幸运☆星》 | 台湾角川 · 本篇 Vol. 1–10 | <HoverCard text="维基百科">台湾角川本篇 Vol. 1–10。卷数按记录保留，ISBN 未核。<br /><a href="https://zh.wikipedia.org/wiki/%E5%B9%B8%E9%81%8B%E2%98%86%E6%98%9F">幸运☆星</a><ul>{luckyStarVolumes.map(([vol, isbn, label]) => <li><a href={`https://zh.wikipedia.org/wiki/Special:BookSources/${isbn}`}>Vol. {vol} · {label}</a></li>)}</ul></HoverCard> |
-| 幸运☆星 | 《宫河家的空腹》 | 1册 · 台湾角川 | <HoverCard text="维基百科">单行本目前只见 1 册。手头是日文版还是台湾角川版，记录里没写。<br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784041202333">角川 · 978-4-04-120233-3</a><br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9789863253860">台湾角川 · 978-986-325-386-0</a></HoverCard> |
-| 幸运☆星 | 《宫河家的饱腹》 | — | 未收藏 · 准备购买 |
-| 幸运☆星 | 《幸运☆星》 | Vol. 1–7 | 已收藏 |
-| 幸运☆星 | 《陵樱学园入学手册》 | 1册 · 版本未记 | <HoverCard text="维基百科">中文书名对上台湾角川的官方导览书。日文『陵桜学園入学案内書』是另一版。<br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9789862376393">台湾角川 · 978-986-237-639-3</a><br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784048541244">角川 · 978-4-04-854124-4</a></HoverCard> |
-| 幸运☆星 | 《迷你女孩口袋之旅》 | 1册 | <HoverCard text="维基百科">中文书名对上台湾角川。日文原题『らき☆すた ポケットとらべら〜ず』。<br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9789862374993">台湾角川 · 978-986-237-499-3</a><br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784048542470">角川 · 978-4-04-854247-0</a></HoverCard> |
-| 幸运☆星 | 《欢乐漫画吧》 | 台湾角川 · 卷册未核 | <HoverCard text="维基百科">台湾角川这套已出版 4 册。手头是哪几册，记录里没写。<ul>{luckyComicBar.map(([title, isbn, label]) => <li><a href={`https://zh.wikipedia.org/wiki/Special:BookSources/${isbn}`}>{title} · {label}</a></li>)}</ul></HoverCard> |
-| 新世纪福音战士 | 《钢铁的 Girlfriend》 | Vol. 1–6 | 已收藏 |
-| 新世纪福音战士 | 《钢铁的女友2nd 四格漫画剧场》 | 日版 · Square Enix · Vol. 1–2 缺3 | <HoverCard text="维基百科">收藏的是这本四格漫画剧场，不是林文乃的 6 卷故事漫画，也不是游戏光碟。日文原题『新世紀エヴァンゲリオン 鋼鉄のガールフレンド2nd 4コママンガ劇場』。把电视版最后一话的学园世界做成多人四格短篇。Square Enix 出版，已出全 3 卷；手头是 1–2。<br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784757510685">Vol. 1 · 978-4-7575-1068-5</a><br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784757511767">Vol. 2 · 978-4-7575-1176-7</a></HoverCard> |
-| 新世纪福音战士 | 《碇真嗣育成计划》 | 角川书店 · 日文单行本 Vol. 1–18 | <HoverCard text="维基百科">卷数 1–18 对上高桥修作画的日文角川单行本。<ul>{shinjiVolumes.map(([vol, isbn, label]) => <li><a href={`https://zh.wikipedia.org/wiki/Special:BookSources/${isbn}`}>Vol. {vol} · {label}</a></li>)}</ul></HoverCard> |
-| 新世纪福音战士 | 《福音战士学园堕天录》 | Vol. 1–4 | 已收藏 |
-| 新世纪福音战士 | 《新世纪福音战士》 | 台湾角川【完全版】· 全 7 集 | <HoverCard text="维基百科">台湾角川【完全版】，对上日文爱藏版。单行本全 14 集，每集收两集。出版全 7 集。<ul>{evaCompleteVolumes.map(([vol, isbn, label]) => <li><a href={`https://zh.wikipedia.org/wiki/Special:BookSources/${isbn}`}>Vol. {vol} · {label}</a></li>)}</ul></HoverCard> |
-| 新世纪福音战士 | 《新世纪福音战士 ANIMA》 | 简体中文 · 全 5 卷 | <HoverCard text="维基百科">简体版全 5 卷，出版社按卷更换。第 4 卷是 2026 年新星版。<ul>{animaVolumes.map(([vol, isbn, label]) => <li><a href={`https://zh.wikipedia.org/wiki/Special:BookSources/${isbn}`}>Vol. {vol} · {label}</a></li>)}</ul></HoverCard> |
-| 新世纪福音战士 | 《四格全集》 | 角川书店 · 1996-11-11 · 1册 | <HoverCard text="维基百科">日文原题『エヴァンゲリオン四コマ全集』，EVANGELION補完委員会 编。A5 变形判。KADOKAWA 记 96 页，纪伊国屋记 101 页。<br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784048527071">978-4-04-852707-1</a></HoverCard> |
-| 新世纪福音战士 | 《绫波育成计划 with 明日香补完计划 4格漫画剧场》 | 日版 · Square Enix | <HoverCard text="维基百科">收藏的是这本四格漫画，不是同名游戏。日文原题『新世紀エヴァンゲリオン 綾波育成計画 with アスカ補完計画 4コママンガ劇場』。Square Enix 出版，已出全 2 卷；手头卷数未核。<br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784757511774">Vol. 1 · 978-4-7575-1177-4</a><br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784757512450">Vol. 2 · 978-4-7575-1245-0</a></HoverCard> |
-| 新世纪福音战士 | 《钢铁女友》 | PC 实体光碟 | - |
-| 新世纪福音战士 | 《福音小战士》 | — | 待收藏 · 暂不急于购买 |
-| 新世纪福音战士 | 《碇真嗣侦探日记》 | — | 未來計畫 |
-| Another | 《Another》 | Vol. 1–4 | 已收藏 |
-| 凉宫春日 | 《凉宫春日》 | 简体中文版 · 卷数待确认 | 已收藏 |
-| 声之形 | 《声之形》 | 东立 · 全 7 集 | <HoverCard text="维基百科">东立版全 7 集。<ul>{koeVolumes.map(([vol, isbn, label]) => <li><a href={`https://zh.wikipedia.org/wiki/Special:BookSources/${isbn}`}>Vol. {vol} · {label}</a></li>)}</ul></HoverCard> |
+| 系列 | 作品 | 類型 | 卷册 / 版本 | 状态(ISBN) |
+| --- | --- | --- | --- | --- |
+| 幸运☆星 | 《幸运☆星》 | 漫畫 | 台湾角川 · 本篇 Vol. 1–10 | <HoverCard text="维基百科">台湾角川本篇 Vol. 1–10。卷数按记录保留，ISBN 未核。<br /><a href="https://zh.wikipedia.org/wiki/%E5%B9%B8%E9%81%8B%E2%98%86%E6%98%9F">幸运☆星</a><ul>{luckyStarVolumes.map(([vol, isbn, label]) => <li><a href={`https://zh.wikipedia.org/wiki/Special:BookSources/${isbn}`}>Vol. {vol} · {label}</a></li>)}</ul></HoverCard> |
+| 幸运☆星 | 《宫河家的空腹》 | 漫畫 | 1册 · 台湾角川 | <HoverCard text="维基百科">单行本目前只见 1 册。手头是日文版还是台湾角川版，记录里没写。<br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784041202333">角川 · 978-4-04-120233-3</a><br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9789863253860">台湾角川 · 978-986-325-386-0</a></HoverCard> |
+| 幸运☆星 | 《宫河家的饱腹》 | 漫畫 | 1冊 · 只有日文 | 未收藏 · 准备购买 |
+| 幸运☆星 | 《幸运☆星》 | 漫畫 | Vol. 1–7 | 已收藏 |
+| 幸运☆星 | 《陵樱学园入学手册》 | 導覽 | 1册 · 台湾角川 | <HoverCard text="维基百科">中文书名对上台湾角川的官方导览书。日文『陵桜学園入学案内書』是另一版。<br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9789862376393">台湾角川 · 978-986-237-639-3</a><br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784048541244">角川 · 978-4-04-854124-4</a></HoverCard> |
+| 幸运☆星 | 《迷你女孩口袋之旅》 | — | 1册 · 台湾角川 | <HoverCard text="维基百科">中文书名对上台湾角川。日文原题『らき☆すた ポケットとらべら〜ず』。<br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9789862374993">台湾角川 · 978-986-237-499-3</a><br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784048542470">角川 · 978-4-04-854247-0</a></HoverCard> |
+| 幸运☆星 | 《欢乐漫画吧》 | 漫畫 | 台湾角川 · Vol. 1 | <HoverCard text="维基百科">台湾角川这套已出版 4 册, 手頭上只有 Vol. 1 不過不準備收全<ul>{luckyComicBar.map(([title, isbn, label]) => <li><a href={`https://zh.wikipedia.org/wiki/Special:BookSources/${isbn}`}>{title} · {label}</a></li>)}</ul></HoverCard> |
+| 幸运☆星 | 《ぶーぶーかがぶー》 | 漫畫 | 角川书店 · ぶーっと限定版 · 未拆 | <HoverCard text="维基百科">日文『ぶーぶー かがぶー ぶーっと限定版』。えれっと作画，美水かがみ原作，是《幸运☆星》柊镜的四格外传。手头这一套是 2010-03-18 的限定版，全新未拆，内含限定版漫画、绘制小册子和かがぶー手办。<br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784049007947">978-4-04-900794-7</a></HoverCard> |
+| 新世纪福音战士 | 《钢铁的 Girlfriend》 | 漫畫 | Vol. 1–6 | 已收藏 |
+| 新世纪福音战士 | 《钢铁的女友2nd 四格漫画剧场》 | 漫畫 | 日版 · Square Enix · Vol. 1–2 缺3 | <HoverCard text="维基百科">收藏的是这本四格漫画剧场，不是林文乃的 6 卷故事漫画，也不是游戏光碟。日文原题『新世紀エヴァンゲリオン 鋼鉄のガールフレンド2nd 4コママンガ劇場』。把电视版最后一话的学园世界做成多人四格短篇。Square Enix 出版，已出全 3 卷；手头是 1–2。<br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784757510685">Vol. 1 · 978-4-7575-1068-5</a><br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784757511767">Vol. 2 · 978-4-7575-1176-7</a></HoverCard> |
+| 新世纪福音战士 | 《碇真嗣育成计划》 | 漫畫 | 角川书店 · 日文单行本 Vol. 1–18 | <HoverCard text="维基百科">卷数 1–18 对上高桥修作画的日文角川单行本。<ul>{shinjiVolumes.map(([vol, isbn, label]) => <li><a href={`https://zh.wikipedia.org/wiki/Special:BookSources/${isbn}`}>Vol. {vol} · {label}</a></li>)}</ul></HoverCard> |
+| 新世纪福音战士 | 《福音战士学园堕天录》 | 漫畫 | Vol. 1–4 | 已收藏 |
+| 新世纪福音战士 | 《新世纪福音战士》 | 漫畫 | 台湾角川【完全版】· 全 7 集 | <HoverCard text="维基百科">台湾角川【完全版】，对上日文爱藏版。单行本全 14 集，每集收两集。出版全 7 集。<ul>{evaCompleteVolumes.map(([vol, isbn, label]) => <li><a href={`https://zh.wikipedia.org/wiki/Special:BookSources/${isbn}`}>Vol. {vol} · {label}</a></li>)}</ul></HoverCard> |
+| 新世纪福音战士 | 《新世纪福音战士 ANIMA》 | 小說 | 简体中文 · 全 5 卷 | <HoverCard text="维基百科">简体版全 5 卷，出版社按卷更换。第 4 卷是 2026 年新星版。<ul>{animaVolumes.map(([vol, isbn, label]) => <li><a href={`https://zh.wikipedia.org/wiki/Special:BookSources/${isbn}`}>Vol. {vol} · {label}</a></li>)}</ul></HoverCard> |
+| 新世纪福音战士 | 《四格全集》 | 漫畫 | 角川书店 · 1996-11-11 · 1册 | <HoverCard text="维基百科">日文原题『エヴァンゲリオン四コマ全集』，EVANGELION補完委員会 编。A5 变形判。KADOKAWA 记 96 页，纪伊国屋记 101 页。<br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784048527071">978-4-04-852707-1</a></HoverCard> |
+| 新世纪福音战士 | 《绫波育成计划 with 明日香补完计划 4格漫画剧场》 | 漫畫 | 日版 · Square Enix | <HoverCard text="维基百科">收藏的是这本四格漫画，不是同名游戏。日文原题『新世紀エヴァンゲリオン 綾波育成計画 with アスカ補完計画 4コママンガ劇場』。Square Enix 出版，已出全 2 卷；手头卷数未核。<br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784757511774">Vol. 1 · 978-4-7575-1177-4</a><br /><a href="https://zh.wikipedia.org/wiki/Special:BookSources/9784757512450">Vol. 2 · 978-4-7575-1245-0</a></HoverCard> |
+| 新世纪福音战士 | 《钢铁女友》 | 遊戲 | PC 实体光碟 | - |
+| 新世纪福音战士 | 《福音小战士》 | 漫畫 | — | 待收藏 · 暂不急于购买 |
+| 新世纪福音战士 | 《碇真嗣侦探日记》 | — | — | 未來計畫 |
+| Another | 《Another》 | 漫畫 | Vol. 1–4 | 已收藏 |
+| 凉宫春日 | 《凉宫春日》 | — | 简体中文版 · 卷数待确认 | 已收藏 |
+| 声之形 | 《声之形》 | 漫畫 | 东立 · 全 7 集 | <HoverCard text="维基百科">东立版全 7 集。<ul>{koeVolumes.map(([vol, isbn, label]) => <li><a href={`https://zh.wikipedia.org/wiki/Special:BookSources/${isbn}`}>Vol. {vol} · {label}</a></li>)}</ul></HoverCard> |
+
+## 未來計畫
+
+- [ ] 《宫河家的饱腹》 · 1冊 · 只有日文 · 准备购买
+- [ ] 《福音小战士》 · 暂不急于购买
+- [ ] 《碇真嗣侦探日记》
 
