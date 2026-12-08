@@ -421,7 +421,7 @@
     letter-spacing: 0;
     white-space: pre;
     text-align: start;
-    overflow: hidden;
+    overflow: visible;
   }
   article[data-text-reveal='true'] .tr-atom {
     display: inline;
@@ -437,12 +437,13 @@
   article[data-text-reveal='true'] .tr-mask {
     position: absolute;
     left: 50%;
-    bottom: 0;
+    top: 0;
+    height: 100%;
     transform: translateX(-50%);
     font-family: inherit;
     font-size: 1em;
     font-weight: 500;
-    line-height: 1;
+    line-height: inherit;
     letter-spacing: 0;
     color: #24382c;
     pointer-events: none;
