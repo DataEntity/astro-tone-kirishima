@@ -414,7 +414,8 @@
 </script>
 
 <style is:global>
-  article[data-text-reveal='true'] .tr-cell {
+  /* A TOC keeps the title in .reading > header, outside the article. */
+  :is(article[data-text-reveal='true'], .reading:has(> article[data-text-reveal='true']) > header) .tr-cell {
     position: relative;
     display: inline-block;
     vertical-align: baseline;
@@ -426,18 +427,18 @@
     text-align: start;
     overflow: visible;
   }
-  article[data-text-reveal='true'] .tr-atom {
+  :is(article[data-text-reveal='true'], .reading:has(> article[data-text-reveal='true']) > header) .tr-atom {
     display: inline;
     white-space: nowrap;
   }
-  article[data-text-reveal='true'] .tr-real {
+  :is(article[data-text-reveal='true'], .reading:has(> article[data-text-reveal='true']) > header) .tr-real {
     color: transparent;
   }
-  article[data-text-reveal='true'] .tr-cell.is-set .tr-real,
-  article[data-text-reveal='true'] .tr-cell.is-snap .tr-real {
+  :is(article[data-text-reveal='true'], .reading:has(> article[data-text-reveal='true']) > header) .tr-cell.is-set .tr-real,
+  :is(article[data-text-reveal='true'], .reading:has(> article[data-text-reveal='true']) > header) .tr-cell.is-snap .tr-real {
     color: inherit;
   }
-  article[data-text-reveal='true'] .tr-mask {
+  :is(article[data-text-reveal='true'], .reading:has(> article[data-text-reveal='true']) > header) .tr-mask {
     position: absolute;
     left: 50%;
     top: 0;
@@ -454,31 +455,31 @@
     -webkit-user-select: none;
     white-space: pre;
   }
-  article[data-text-reveal='true'] .tr-cell.is-wide .tr-mask {
+  :is(article[data-text-reveal='true'], .reading:has(> article[data-text-reveal='true']) > header) .tr-cell.is-wide .tr-mask {
     transform: translateX(-50%) scaleX(1.65);
     transform-origin: center bottom;
   }
-  article[data-text-reveal='true'] .tr-cell:not(.is-wide) .tr-mask {
+  :is(article[data-text-reveal='true'], .reading:has(> article[data-text-reveal='true']) > header) .tr-cell:not(.is-wide) .tr-mask {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  :root[data-theme='dark'] article[data-text-reveal='true'] .tr-mask {
+  :root[data-theme='dark'] :is(article[data-text-reveal='true'], .reading:has(> article[data-text-reveal='true']) > header) .tr-mask {
     color: #8aa894;
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme='light']) article[data-text-reveal='true'] .tr-mask {
+    :root:not([data-theme='light']) :is(article[data-text-reveal='true'], .reading:has(> article[data-text-reveal='true']) > header) .tr-mask {
       color: #8aa894;
     }
   }
-  article[data-text-reveal='true'] .tr-cell.is-set .tr-mask,
-  article[data-text-reveal='true'] .tr-cell.is-snap .tr-mask {
+  :is(article[data-text-reveal='true'], .reading:has(> article[data-text-reveal='true']) > header) .tr-cell.is-set .tr-mask,
+  :is(article[data-text-reveal='true'], .reading:has(> article[data-text-reveal='true']) > header) .tr-cell.is-snap .tr-mask {
     display: none;
   }
   @media (prefers-reduced-motion: reduce) {
-    article[data-text-reveal='true'] .tr-real {
+    :is(article[data-text-reveal='true'], .reading:has(> article[data-text-reveal='true']) > header) .tr-real {
       color: inherit !important;
       animation: none !important;
     }
-    article[data-text-reveal='true'] .tr-mask {
+    :is(article[data-text-reveal='true'], .reading:has(> article[data-text-reveal='true']) > header) .tr-mask {
       display: none !important;
     }
   }
