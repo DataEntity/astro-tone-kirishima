@@ -290,8 +290,11 @@
     };
     const active: Session = { article, frame: 0, restore };
     article.dataset.textRevealDone = 'true';
-    const title = article.querySelector<HTMLElement>('[data-text-reveal-title]');
-    const dek = article.querySelector<HTMLElement>('[data-text-reveal-dek]');
+    const frame = article.parentElement;
+    const inFrame = (selector: string) =>
+      frame?.classList.contains('reading') ? frame.querySelector<HTMLElement>(`:scope > header ${selector}`) : null;
+    const title = article.querySelector<HTMLElement>('[data-text-reveal-title]') ?? inFrame('[data-text-reveal-title]');
+    const dek = article.querySelector<HTMLElement>('[data-text-reveal-dek]') ?? inFrame('[data-text-reveal-dek]');
     const prose = article.querySelector<HTMLElement>('[data-text-reveal-prose]');
     const jobs: { textNode: Text; pieces: Piece[] }[] = [];
     const budget = { left: MAX_CELLS };

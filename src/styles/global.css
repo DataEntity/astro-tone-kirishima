@@ -11,6 +11,13 @@
   --sidenote-gap: 2rem;
   --sidenote-article: 64rem;
   --sidenote-stack: 0.75rem;
+  /* TableOfContents reads these. 75rem = 48rem column + 13.5rem sides.
+     91rem = 64rem column + 13.5rem sides. @media cannot use var(); the
+     queries in TableOfContents.astro repeat these two widths. */
+  --toc-width: 11rem;
+  --toc-gap: 1.5rem;
+  --toc-min: 75rem;
+  --toc-min-sidenotes: 91rem;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }

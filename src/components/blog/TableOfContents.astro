@@ -1,10 +1,448 @@
 ---
-const { headings = [] } = Astro.props;
+interface Heading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface TocLink {
+  slug: string;
+  text: string;
+}
+
+interface TocItem extends TocLink {
+  children: TocLink[];
+}
+
+interface Props {
+  headings?: Heading[];
+  textReveal?: boolean;
+}
+
+// footnote-label is the generated sr-only heading, not an author section.
+const outline = (headings: Heading[]): TocItem[] => {
+  const visible = headings.filter((heading) => heading.depth <= 3 && heading.slug && heading.slug !== 'footnote-label');
+  let depth = 0;
+  for (let level = 1; level <= 3; level += 1) {
+    let count = 0;
+    for (const heading of visible) if (heading.depth === level) count += 1;
+    if (count >= 2) {
+      depth = level;
+      break;
+    }
+  }
+  if (!depth) return [];
+  const items: TocItem[] = [];
+  let current: TocItem | null = null;
+  for (const heading of visible) {
+    if (heading.depth < depth) continue;
+    if (heading.depth === depth) {
+      current = { slug: heading.slug, text: heading.text, children: [] };
+      items.push(current);
+      continue;
+    }
+    if (heading.depth === depth + 1 && current) current.children.push({ slug: heading.slug, text: heading.text });
+  }
+  return items.length >= 2 ? items : [];
+};
+
+const { headings = [], textReveal = false } = Astro.props;
+const items = outline(headings);
 ---
-{headings.length > 0 && <details class="toc"><summary>目录</summary><ol>{headings.map((heading: any) => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol></details>}
-<style>
-  .toc { margin:2rem 0; border-block:1px solid var(--line); padding:.8rem 0; color:var(--muted); }
-  .toc summary { cursor:pointer; color:var(--ink); }
-  .toc ol { margin:.8rem 0 0; padding-left:1.3rem; }
-  .toc a { color:inherit; }
+
+{
+  items.length >= 2 ? (
+    <div class="reading">
+      <slot name="header" />
+      <nav data-toc aria-label="目录">
+        <p class="eyebrow">目录</p>
+        <ol>
+          {items.map((item) => (
+            <li>
+              <a href={`#${item.slug}`}>{item.text}</a>
+              {item.children.length > 0 && (
+                <ol>
+                  {item.children.map((child) => (
+                    <li>
+                      <a href={`#${child.slug}`}>{child.text}</a>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <article class="article" data-text-reveal={textReveal ? 'true' : 'false'}>
+        <slot />
+      </article>
+    </div>
+  ) : (
+    <article class="article narrow" data-text-reveal={textReveal ? 'true' : 'false'}>
+      <slot name="header" />
+      <slot />
+    </article>
+  )
+}
+
+<script>
+  // The static list is the full outline. data-margin only drops child lists
+  // outside the section at the reading line. Position stays in CSS.
+  const WIDTH_SETTLE_MS = 120;
+  const REVEAL_SETTLE_MS = 1500;
+  const LINE = '6rem';
+
+  type Session = {
+    abort: AbortController;
+    resizeObserver: ResizeObserver | null;
+    mutationObserver: MutationObserver | null;
+    timer: number;
+    revealTimer: number;
+    frame: number;
+    hashEntry: boolean;
+  };
+
+  let session: Session | null = null;
+
+  const rootVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  const toPx = (value: string) => {
+    const amount = Number.parseFloat(value);
+    if (!Number.isFinite(amount)) return 0;
+    if (value.endsWith('rem') || value.endsWith('em')) {
+      const base = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      return amount * base;
+    }
+    return amount;
+  };
+
+  const hashId = (value: string | null) => {
+    if (!value) return '';
+    const raw = value.startsWith('#') ? value.slice(1) : value;
+    try {
+      return decodeURIComponent(raw);
+    } catch {
+      return raw;
+    }
+  };
+
+  const stop = () => {
+    if (!session) return;
+    session.abort.abort();
+    session.resizeObserver?.disconnect();
+    session.mutationObserver?.disconnect();
+    if (session.timer) window.clearTimeout(session.timer);
+    if (session.revealTimer) window.clearTimeout(session.revealTimer);
+    if (session.frame) window.cancelAnimationFrame(session.frame);
+    session = null;
+  };
+
+  const mount = () => {
+    stop();
+    const nav = document.querySelector('nav[data-toc]');
+    const article = nav?.parentElement?.querySelector(':scope > article.article');
+    if (!(nav instanceof HTMLElement) || !(article instanceof HTMLElement)) return;
+
+    const abort = new AbortController();
+    const current: Session = {
+      abort,
+      resizeObserver: null,
+      mutationObserver: null,
+      timer: 0,
+      revealTimer: 0,
+      frame: 0,
+      hashEntry: true,
+    };
+    session = current;
+    const alive = () => session === current && !abort.signal.aborted && nav.isConnected;
+    let applying = false;
+
+    const backboneLinks = () =>
+      [...nav.querySelectorAll(':scope > ol > li > a')].filter((node): node is HTMLAnchorElement => node instanceof HTMLAnchorElement);
+
+    const backboneOf = (link: HTMLAnchorElement) => {
+      const list = link.parentElement?.parentElement;
+      if (!(list instanceof HTMLOListElement) || list.parentElement === nav) return link;
+      const owner = list.parentElement?.querySelector(':scope > a');
+      return owner instanceof HTMLAnchorElement ? owner : link;
+    };
+
+    const fromHash = () => {
+      const id = hashId(location.hash);
+      if (!id) return null;
+      for (const node of nav.querySelectorAll('a[href]')) {
+        if (!(node instanceof HTMLAnchorElement)) continue;
+        if (hashId(node.getAttribute('href')) !== id) continue;
+        return backboneOf(node);
+      }
+      return null;
+    };
+
+    const fromScroll = () => {
+      const line = toPx(LINE);
+      const items = backboneLinks();
+      let chosen: HTMLAnchorElement | null = items[0] ?? null;
+      for (const link of items) {
+        const id = hashId(link.getAttribute('href'));
+        const el = id ? document.getElementById(id) : null;
+        if (!(el instanceof HTMLElement)) continue;
+        if (el.getBoundingClientRect().top <= line) chosen = link;
+      }
+      return chosen;
+    };
+
+    const mark = (link: HTMLAnchorElement) => {
+      for (const node of nav.querySelectorAll('a[aria-current="location"]')) {
+        if (node !== link) node.removeAttribute('aria-current');
+      }
+      if (link.getAttribute('aria-current') !== 'location') link.setAttribute('aria-current', 'location');
+    };
+
+    const updateCurrent = () => {
+      const chosen = (current.hashEntry ? fromHash() : null) ?? fromScroll();
+      if (chosen) mark(chosen);
+    };
+
+    const wantsMargin = () => {
+      if (window.matchMedia('print').matches) return false;
+      const name = article.classList.contains('is-sidenotes') ? '--toc-min-sidenotes' : '--toc-min';
+      const min = rootVar(name);
+      if (!min) return false;
+      return window.matchMedia(`(min-width: ${min})`).matches;
+    };
+
+    const apply = () => {
+      if (!alive() || applying) return;
+      applying = true;
+      try {
+        nav.toggleAttribute('data-margin', wantsMargin());
+        updateCurrent();
+      } finally {
+        applying = false;
+      }
+    };
+
+    const schedule = () => {
+      if (!alive()) return;
+      apply();
+      window.clearTimeout(current.timer);
+      current.timer = window.setTimeout(() => {
+        current.timer = 0;
+        if (alive()) apply();
+      }, WIDTH_SETTLE_MS);
+    };
+
+    apply();
+    document.fonts?.ready.then(() => {
+      if (alive()) apply();
+    });
+    if (article.dataset.textReveal === 'true') {
+      current.revealTimer = window.setTimeout(() => {
+        current.revealTimer = 0;
+        if (alive()) apply();
+      }, REVEAL_SETTLE_MS);
+    }
+
+    const onMedia = () => schedule();
+    for (const name of ['--toc-min', '--toc-min-sidenotes']) {
+      const min = rootVar(name);
+      if (min) window.matchMedia(`(min-width: ${min})`).addEventListener('change', onMedia, { signal: abort.signal });
+    }
+    window.addEventListener('resize', schedule, { signal: abort.signal });
+    window.addEventListener(
+      'scroll',
+      () => {
+        current.hashEntry = false;
+        if (current.frame) return;
+        current.frame = window.requestAnimationFrame(() => {
+          current.frame = 0;
+          if (!alive()) return;
+          updateCurrent();
+        });
+      },
+      { passive: true, signal: abort.signal },
+    );
+    window.addEventListener(
+      'hashchange',
+      () => {
+        current.hashEntry = true;
+        if (alive()) updateCurrent();
+      },
+      { signal: abort.signal },
+    );
+
+    if ('ResizeObserver' in window) {
+      const resizeObserver = new ResizeObserver(() => schedule());
+      resizeObserver.observe(article);
+      current.resizeObserver = resizeObserver;
+    }
+    if ('MutationObserver' in window) {
+      const mutationObserver = new MutationObserver(() => schedule());
+      mutationObserver.observe(article, { attributes: true, attributeFilter: ['class'] });
+      current.mutationObserver = mutationObserver;
+    }
+  };
+
+  mount();
+  document.addEventListener('astro:page-load', mount);
+  document.addEventListener('astro:before-preparation', stop);
+  document.addEventListener('astro:before-swap', stop);
+</script>
+
+<style is:global>
+  /* 75rem / 91rem match --toc-min / --toc-min-sidenotes. var() is invalid in @media. */
+  article.article.narrow {
+    padding: 5rem 0;
+  }
+  .reading {
+    --reading-measure: min(100% - 2rem, 48rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--reading-measure) minmax(0, 1fr);
+    align-items: start;
+    padding-top: 5rem;
+  }
+  .reading:has(> article.is-sidenotes) {
+    --reading-measure: min(100% - 2rem, var(--sidenote-article));
+  }
+  .reading > header {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .reading > article.article {
+    grid-column: 2;
+    grid-row: 3;
+    width: auto;
+    max-width: none;
+    margin-inline: 0;
+    justify-self: stretch;
+    min-width: 0;
+    padding: 0 0 5rem;
+  }
+  .reading:has(> article.is-sidenotes) > header,
+  .reading:has(> article.is-sidenotes) > nav[data-toc]:not([data-margin]) {
+    width: var(--sidenote-prose);
+    max-width: 100%;
+    justify-self: start;
+  }
+  nav[data-toc] {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+    margin: 2rem 0;
+    color: var(--muted);
+  }
+  nav[data-toc] .eyebrow {
+    margin: 0;
+  }
+  nav[data-toc] ol {
+    list-style: none;
+    margin: 0.75rem 0 0;
+    padding: 0;
+  }
+  nav[data-toc] ol ol {
+    margin: 0.3rem 0 0;
+    padding: 0 0 0 0.75rem;
+  }
+  nav[data-toc] li + li {
+    margin-top: 0.4rem;
+  }
+  nav[data-toc] a {
+    display: block;
+    color: var(--muted);
+    font-size: 0.9rem;
+    line-height: 1.4;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  nav[data-toc] ol ol a {
+    font-size: 0.8rem;
+  }
+  nav[data-toc] a[aria-current='location'] {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  nav[data-toc][data-margin] > ol > li > ol {
+    display: none;
+  }
+  nav[data-toc][data-margin] > ol > li:has(> a[aria-current='location']) > ol {
+    display: block;
+  }
+
+  @media (min-width: 75rem) {
+    .reading:not(:has(> article.is-sidenotes)) > nav[data-toc][data-margin] {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      justify-self: end;
+      align-self: start;
+      position: sticky;
+      top: 1.5rem;
+      width: var(--toc-width);
+      margin: 0 var(--toc-gap) 0 0;
+      max-height: calc(100vh - 3rem);
+      overflow: auto;
+    }
+    .reading:not(:has(> article.is-sidenotes)):has(> nav[data-toc][data-margin]) > article.article {
+      grid-row: 2;
+    }
+  }
+
+  @media (min-width: 91rem) {
+    .reading:has(> article.is-sidenotes) > nav[data-toc][data-margin] {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      justify-self: end;
+      align-self: start;
+      position: sticky;
+      top: 1.5rem;
+      width: var(--toc-width);
+      margin: 0 var(--toc-gap) 0 0;
+      max-height: calc(100vh - 3rem);
+      overflow: auto;
+    }
+    .reading:has(> article.is-sidenotes):has(> nav[data-toc][data-margin]) > article.article {
+      grid-row: 2;
+    }
+  }
+
+  @media print {
+    .reading,
+    .reading:has(> article.is-sidenotes) {
+      --reading-measure: min(100% - 2rem, 48rem);
+    }
+    .reading > header,
+    .reading:has(> article.is-sidenotes) > header,
+    .reading > nav[data-toc],
+    .reading:not(:has(> article.is-sidenotes)) > nav[data-toc][data-margin],
+    .reading:has(> article.is-sidenotes) > nav[data-toc][data-margin] {
+      position: static;
+      top: auto;
+      width: auto;
+      max-width: none;
+      max-height: none;
+      margin: 2rem 0;
+      overflow: visible;
+      justify-self: stretch;
+      grid-column: 2;
+    }
+    .reading > header,
+    .reading:has(> article.is-sidenotes) > header {
+      grid-row: 1;
+      margin: 0;
+    }
+    .reading > nav[data-toc],
+    .reading:not(:has(> article.is-sidenotes)) > nav[data-toc][data-margin],
+    .reading:has(> article.is-sidenotes) > nav[data-toc][data-margin] {
+      grid-row: 2;
+    }
+    .reading > article.article,
+    .reading:not(:has(> article.is-sidenotes)):has(> nav[data-toc][data-margin]) > article.article,
+    .reading:has(> article.is-sidenotes):has(> nav[data-toc][data-margin]) > article.article {
+      grid-row: 3;
+      width: auto;
+    }
+    nav[data-toc][data-margin] > ol > li > ol {
+      display: block;
+    }
+  }
 </style>
