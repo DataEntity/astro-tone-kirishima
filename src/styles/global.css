@@ -1,7 +1,17 @@
 @import './tokens.css';
 @import './prose.css';
 
-:root { font-family: 'Iowan Old Style', 'Noto Serif SC', Georgia, serif; color-scheme: light dark; }
+:root {
+  font-family: 'Iowan Old Style', 'Noto Serif SC', Georgia, serif;
+  color-scheme: light dark;
+  /* Sidenotes.astro reads these. 64rem = 46rem prose + 2rem gap + 16rem rail. */
+  --sidenote-min: 66rem;
+  --sidenote-prose: 46rem;
+  --sidenote-rail: 16rem;
+  --sidenote-gap: 2rem;
+  --sidenote-article: 64rem;
+  --sidenote-stack: 0.75rem;
+}
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--paper); color: var(--ink); font-size: 17px; line-height: 1.7; }
