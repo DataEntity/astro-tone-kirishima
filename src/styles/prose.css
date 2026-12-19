@@ -127,8 +127,8 @@ article.is-sidenotes > .footnotes a { overflow-wrap: anywhere; }
   }
   article.is-sidenotes > .footnotes > ol > li::before { content: none; }
 }
-.prose h2 { margin-top: 3rem; font-size: 1.8rem; letter-spacing: -.04em; }
-.prose h3 { margin-top: 2rem; font-size: 1.35rem; }
+.prose h2 { margin-top: 3rem; font-size: 1.8rem; letter-spacing: -.04em; scroll-margin-top: 6rem; }
+.prose h3 { margin-top: 2rem; font-size: 1.35rem; scroll-margin-top: 6rem; }
 .prose p, .prose ul, .prose ol, .prose blockquote { margin: 1.2rem 0; }
 .prose blockquote { margin-left: 0; padding: .25rem 1rem; border-left: 3px solid var(--accent); color: var(--muted); }
 .prose img { max-width: 100%; height: auto; }
