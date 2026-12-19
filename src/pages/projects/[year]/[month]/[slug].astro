@@ -12,7 +12,7 @@ const {entry}=Astro.props; const {Content, headings}=await render(entry);
 const textReveal = entry.data.textReveal ?? site.features.textReveal;
 ---
 <BaseLayout title={`${entry.data.title} · Aeschion`} description={entry.data.description} canonical={entry.data.canonical} image={entry.data.ogImage}>
-  <TableOfContents headings={headings} textReveal={textReveal}>
+  <TableOfContents headings={headings} textReveal={textReveal} title={entry.data.title}>
     <header slot="header"><p class="eyebrow">{entry.data.status} · {entry.data.type}</p><h1 data-text-reveal-title>{entry.data.title}</h1><p class="dek" data-text-reveal-dek>{entry.data.description}</p></header>
     <div class="prose" data-text-reveal-prose><Content/></div>{entry.data.externalUrl&&<a href={entry.data.externalUrl}>访问项目 <Icon name="arrowUpRight" size="sm" /></a>}
   </TableOfContents>

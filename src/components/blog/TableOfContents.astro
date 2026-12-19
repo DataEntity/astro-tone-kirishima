@@ -17,6 +17,8 @@ interface TocItem extends TocLink {
 interface Props {
   headings?: Heading[];
   textReveal?: boolean;
+  title?: string;
+  minutes?: number;
 }
 
 // footnote-label is the generated sr-only heading, not an author section.
@@ -46,8 +48,9 @@ const outline = (headings: Heading[]): TocItem[] => {
   return items.length >= 2 ? items : [];
 };
 
-const { headings = [], textReveal = false } = Astro.props;
+const { headings = [], textReveal = false, title = '', minutes } = Astro.props;
 const items = outline(headings);
+const readingMinutes = typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0 ? minutes : null;
 ---
 
 {
@@ -55,23 +58,51 @@ const items = outline(headings);
     <div class="reading">
       <slot name="header" />
       <nav data-toc aria-label="目录">
-        <p class="eyebrow">目录</p>
-        <ol>
-          {items.map((item) => (
-            <li>
-              <a href={`#${item.slug}`}>{item.text}</a>
-              {item.children.length > 0 && (
-                <ol>
-                  {item.children.map((child) => (
-                    <li>
-                      <a href={`#${child.slug}`}>{child.text}</a>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </li>
-          ))}
-        </ol>
+        <div class="toc-shell">
+        <div class="toc-progress" aria-hidden="true">
+          <div class="toc-progress-line"></div>
+        </div>
+        <div class="toc-panel">
+          <p class="eyebrow">目录</p>
+          {title ? (
+            <a class="toc-title" href="#content" data-toc-home>
+              {title}
+            </a>
+          ) : (
+            <a class="toc-title" href="#content" data-toc-home hidden></a>
+          )}
+          {readingMinutes ? <p class="toc-minutes">{readingMinutes} 分钟阅读</p> : null}
+          <div class="toc-outline">
+          <div class="toc-lead" data-toc-lead hidden></div>
+          <ol>
+            {items.map((item) => (
+              <li>
+                <div class="toc-row">
+                  <a href={`#${item.slug}`}>
+                    <span class="toc-dot" data-toc-anchor={item.slug} aria-hidden="true"></span>
+                    <span>{item.text}</span>
+                  </a>
+                </div>
+                {item.children.length > 0 && (
+                  <ol>
+                    {item.children.map((child) => (
+                      <li>
+                        <div class="toc-row">
+                          <a href={`#${child.slug}`}>
+                            <span class="toc-dot" data-toc-anchor={child.slug} aria-hidden="true"></span>
+                            <span>{child.text}</span>
+                          </a>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </li>
+            ))}
+          </ol>
+          </div>
+        </div>
+        </div>
       </nav>
       <article class="article" data-text-reveal={textReveal ? 'true' : 'false'}>
         <slot />
@@ -86,12 +117,15 @@ const items = outline(headings);
 }
 
 <script>
-  // The static list is the full outline. data-margin only drops child lists
-  // outside the section at the reading line. Position stays in CSS.
+  // Compact outline stays in document flow. data-margin switches the same
+  // markup into a sticky thumbnail: proportional rows, progress rail, hover.
   const WIDTH_SETTLE_MS = 120;
   const REVEAL_SETTLE_MS = 1500;
   const LINE = '6rem';
+  const MIN_LINE_PX = 12;
+  const LEAD_MIN_PX = 8;
 
+  type Keypoint = { contentY: number; tocY: number };
   type Session = {
     abort: AbortController;
     resizeObserver: ResizeObserver | null;
@@ -126,6 +160,10 @@ const items = outline(headings);
     }
   };
 
+  const isHiddenRect = (rect: DOMRect) => rect.width === 0 && rect.height === 0;
+
+  const prefersReduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   const stop = () => {
     if (!session) return;
     session.abort.abort();
@@ -140,8 +178,9 @@ const items = outline(headings);
   const mount = () => {
     stop();
     const nav = document.querySelector('nav[data-toc]');
-    const article = nav?.parentElement?.querySelector(':scope > article.article');
-    if (!(nav instanceof HTMLElement) || !(article instanceof HTMLElement)) return;
+    const reading = nav?.parentElement;
+    const article = reading?.querySelector(':scope > article.article');
+    if (!(nav instanceof HTMLElement) || !(article instanceof HTMLElement) || !(reading instanceof HTMLElement)) return;
 
     const abort = new AbortController();
     const current: Session = {
@@ -157,21 +196,41 @@ const items = outline(headings);
     const alive = () => session === current && !abort.signal.aborted && nav.isConnected;
     let applying = false;
 
+    const panel = nav.querySelector('.toc-panel');
+    const progress = nav.querySelector('.toc-progress');
+    const lead = nav.querySelector('[data-toc-lead]');
+    const home = nav.querySelector('[data-toc-home]');
+    const list = nav.querySelector('.toc-outline > ol');
+    const shell = nav.querySelector('.toc-shell');
+
+    const fillTitle = () => {
+      if (!(home instanceof HTMLAnchorElement) || home.textContent?.trim()) return;
+      const heading = reading.querySelector(':scope > header h1');
+      const text = heading?.textContent?.trim();
+      if (!text) return;
+      home.textContent = text;
+      home.hidden = false;
+    };
+    fillTitle();
+
     const backboneLinks = () =>
-      [...nav.querySelectorAll(':scope > ol > li > a')].filter((node): node is HTMLAnchorElement => node instanceof HTMLAnchorElement);
+      [...nav.querySelectorAll('.toc-outline > ol > li > .toc-row > a')].filter(
+        (node): node is HTMLAnchorElement => node instanceof HTMLAnchorElement,
+      );
 
     const backboneOf = (link: HTMLAnchorElement) => {
-      const list = link.parentElement?.parentElement;
-      if (!(list instanceof HTMLOListElement) || list.parentElement === nav) return link;
-      const owner = list.parentElement?.querySelector(':scope > a');
+      const item = link.closest('li');
+      const listNode = item?.parentElement;
+      if (!(listNode instanceof HTMLOListElement) || listNode.parentElement?.classList.contains('toc-panel')) return link;
+      const owner = listNode.parentElement?.querySelector(':scope > .toc-row > a');
       return owner instanceof HTMLAnchorElement ? owner : link;
     };
 
     const fromHash = () => {
       const id = hashId(location.hash);
-      if (!id) return null;
+      if (!id || id === 'content') return home instanceof HTMLAnchorElement ? home : null;
       for (const node of nav.querySelectorAll('a[href]')) {
-        if (!(node instanceof HTMLAnchorElement)) continue;
+        if (!(node instanceof HTMLAnchorElement) || node.hasAttribute('data-toc-home')) continue;
         if (hashId(node.getAttribute('href')) !== id) continue;
         return backboneOf(node);
       }
@@ -181,12 +240,12 @@ const items = outline(headings);
     const fromScroll = () => {
       const line = toPx(LINE);
       const items = backboneLinks();
-      let chosen: HTMLAnchorElement | null = items[0] ?? null;
+      let chosen: HTMLAnchorElement | null = home instanceof HTMLAnchorElement ? home : (items[0] ?? null);
       for (const link of items) {
         const id = hashId(link.getAttribute('href'));
         const el = id ? document.getElementById(id) : null;
         if (!(el instanceof HTMLElement)) continue;
-        if (el.getBoundingClientRect().top <= line) chosen = link;
+        if (el.getBoundingClientRect().top <= line + 1) chosen = link;
       }
       return chosen;
     };
@@ -211,12 +270,149 @@ const items = outline(headings);
       return window.matchMedia(`(min-width: ${min})`).matches;
     };
 
+    const headingOffset = (id: string, origin: number) => {
+      const el = id ? document.getElementById(id) : null;
+      if (!(el instanceof HTMLElement)) return null;
+      const rect = el.getBoundingClientRect();
+      if (isHiddenRect(rect)) return null;
+      return rect.top + window.scrollY - origin;
+    };
+
+    const clearScale = () => {
+      if (lead instanceof HTMLElement) {
+        lead.hidden = true;
+        lead.style.removeProperty('flex-grow');
+      }
+      for (const item of nav.querySelectorAll('.toc-outline > ol > li')) {
+        if (item instanceof HTMLElement) item.style.removeProperty('flex-grow');
+      }
+    };
+
+    const layoutScale = () => {
+      if (!nav.hasAttribute('data-margin') || !(list instanceof HTMLOListElement)) {
+        clearScale();
+        return;
+      }
+      const articleRect = article.getBoundingClientRect();
+      const origin = articleRect.top + window.scrollY;
+      const total = article.offsetHeight;
+      if (!(total > 0)) {
+        clearScale();
+        return;
+      }
+      const rows = [...list.querySelectorAll(':scope > li')].filter((node): node is HTMLLIElement => node instanceof HTMLLIElement);
+      const offsets = rows.map((row) => {
+        const link = row.querySelector(':scope > .toc-row > a');
+        const id = link instanceof HTMLAnchorElement ? hashId(link.getAttribute('href')) : '';
+        return headingOffset(id, origin);
+      });
+      const first = offsets.find((value) => value !== null) ?? 0;
+      if (lead instanceof HTMLElement) {
+        const gap = Math.max(0, first);
+        if (gap > LEAD_MIN_PX) {
+          lead.hidden = false;
+          lead.style.flexGrow = String((gap / total) * 100);
+        } else {
+          lead.hidden = true;
+          lead.style.removeProperty('flex-grow');
+        }
+      }
+      rows.forEach((row, index) => {
+        const start = offsets[index];
+        if (start === null) {
+          row.style.flexGrow = '0';
+          return;
+        }
+        let end = total;
+        for (let next = index + 1; next < offsets.length; next += 1) {
+          const value = offsets[next];
+          if (value !== null) {
+            end = value;
+            break;
+          }
+        }
+        row.style.flexGrow = String((Math.max(0, end - start) / total) * 100);
+      });
+    };
+
+    const toMonotonic = (keypoints: Keypoint[]) => {
+      const sorted = [...keypoints].sort((a, b) => a.contentY - b.contentY);
+      const result: Keypoint[] = [];
+      for (const keypoint of sorted) {
+        const previous = result[result.length - 1];
+        if (!previous || (keypoint.contentY > previous.contentY && keypoint.tocY > previous.tocY)) result.push(keypoint);
+      }
+      return result;
+    };
+
+    const interpolate = (keypoints: Keypoint[], contentY: number) => {
+      const first = keypoints[0];
+      const last = keypoints[keypoints.length - 1];
+      if (!first || !last) return 0;
+      if (contentY <= first.contentY) return first.tocY;
+      for (let index = 1; index < keypoints.length; index += 1) {
+        const upper = keypoints[index];
+        const lower = keypoints[index - 1];
+        if (!upper || !lower) continue;
+        if (contentY <= upper.contentY) {
+          const span = upper.contentY - lower.contentY;
+          const fraction = span > 0 ? (contentY - lower.contentY) / span : 0;
+          return lower.tocY + fraction * (upper.tocY - lower.tocY);
+        }
+      }
+      return last.tocY;
+    };
+
+    const updateProgress = () => {
+      if (!(progress instanceof HTMLElement) || !nav.hasAttribute('data-margin')) {
+        if (progress instanceof HTMLElement) {
+          progress.style.removeProperty('--window-top');
+          progress.style.removeProperty('--window-height');
+        }
+        return;
+      }
+      const barRect = progress.getBoundingClientRect();
+      if (!(barRect.height > 0)) return;
+      const articleRect = article.getBoundingClientRect();
+      const articleTop = articleRect.top + window.scrollY;
+      const articleBottom = articleTop + article.offsetHeight;
+      const keypoints: Keypoint[] = [
+        { contentY: articleTop, tocY: 0 },
+        { contentY: articleBottom, tocY: barRect.height },
+      ];
+      for (const dot of nav.querySelectorAll('[data-toc-anchor]')) {
+        if (!(dot instanceof HTMLElement)) continue;
+        const id = dot.getAttribute('data-toc-anchor') ?? '';
+        const anchor = id ? document.getElementById(id) : null;
+        if (!(anchor instanceof HTMLElement)) continue;
+        const anchorRect = anchor.getBoundingClientRect();
+        const dotRect = dot.getBoundingClientRect();
+        if (isHiddenRect(anchorRect) || isHiddenRect(dotRect)) continue;
+        keypoints.push({
+          contentY: anchorRect.top + window.scrollY,
+          tocY: dotRect.top + dotRect.height / 2 - barRect.top,
+        });
+      }
+      const mapped = toMonotonic(keypoints);
+      if (mapped.length < 2) return;
+      const viewTop = window.scrollY;
+      const viewBottom = window.scrollY + window.innerHeight;
+      const lineTop = interpolate(mapped, viewTop);
+      const lineBottom = interpolate(mapped, viewBottom);
+      const lineHeight = Math.max(MIN_LINE_PX, lineBottom - lineTop);
+      const clampedTop = Math.max(0, Math.min(lineTop, barRect.height - lineHeight));
+      progress.style.setProperty('--window-top', `${clampedTop}px`);
+      progress.style.setProperty('--window-height', `${lineHeight}px`);
+    };
+
     const apply = () => {
       if (!alive() || applying) return;
       applying = true;
       try {
         nav.toggleAttribute('data-margin', wantsMargin());
+        layoutScale();
         updateCurrent();
+        updateProgress();
       } finally {
         applying = false;
       }
@@ -232,6 +428,19 @@ const items = outline(headings);
       }, WIDTH_SETTLE_MS);
     };
 
+    const scrollToId = (id: string) => {
+      const reduce = prefersReduce();
+      if (!id || id === 'content') {
+        const header = reading.querySelector(':scope > header');
+        const target = header instanceof HTMLElement ? header : article;
+        target.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+        return;
+      }
+      const target = document.getElementById(id);
+      if (!(target instanceof HTMLElement)) return;
+      target.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    };
+
     apply();
     document.fonts?.ready.then(() => {
       if (alive()) apply();
@@ -242,12 +451,18 @@ const items = outline(headings);
         if (alive()) apply();
       }, REVEAL_SETTLE_MS);
     }
+    for (const image of article.querySelectorAll('img')) {
+      if (image.complete) continue;
+      image.addEventListener('load', schedule, { signal: abort.signal });
+      image.addEventListener('error', schedule, { signal: abort.signal });
+    }
 
     const onMedia = () => schedule();
     for (const name of ['--toc-min', '--toc-min-sidenotes']) {
       const min = rootVar(name);
       if (min) window.matchMedia(`(min-width: ${min})`).addEventListener('change', onMedia, { signal: abort.signal });
     }
+    window.matchMedia('print').addEventListener('change', onMedia, { signal: abort.signal });
     window.addEventListener('resize', schedule, { signal: abort.signal });
     window.addEventListener(
       'scroll',
@@ -258,6 +473,19 @@ const items = outline(headings);
           current.frame = 0;
           if (!alive()) return;
           updateCurrent();
+          updateProgress();
+        });
+      },
+      { passive: true, signal: abort.signal },
+    );
+    nav.addEventListener(
+      'scroll',
+      () => {
+        if (current.frame) return;
+        current.frame = window.requestAnimationFrame(() => {
+          current.frame = 0;
+          if (!alive()) return;
+          updateProgress();
         });
       },
       { passive: true, signal: abort.signal },
@@ -270,10 +498,32 @@ const items = outline(headings);
       },
       { signal: abort.signal },
     );
+    nav.addEventListener(
+      'click',
+      (event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+        if (!(link instanceof HTMLAnchorElement) || !nav.contains(link)) return;
+        const href = link.getAttribute('href');
+        if (!href || !href.startsWith('#')) return;
+        const id = hashId(href);
+        event.preventDefault();
+        current.hashEntry = true;
+        const next = `${location.pathname}${location.search}${id && id !== 'content' ? `#${id}` : ''}`;
+        history.pushState(null, '', next);
+        scrollToId(id);
+        const chosen = link.hasAttribute('data-toc-home') ? link : backboneOf(link);
+        mark(chosen);
+        updateProgress();
+      },
+      { signal: abort.signal },
+    );
 
     if ('ResizeObserver' in window) {
       const resizeObserver = new ResizeObserver(() => schedule());
       resizeObserver.observe(article);
+      if (panel instanceof HTMLElement) resizeObserver.observe(panel);
+      if (shell instanceof HTMLElement) resizeObserver.observe(shell);
       current.resizeObserver = resizeObserver;
     }
     if ('MutationObserver' in window) {
@@ -290,7 +540,7 @@ const items = outline(headings);
 </script>
 
 <style is:global>
-  /* 75rem / 91rem match --toc-min / --toc-min-sidenotes. var() is invalid in @media. */
+  /* 72rem / 88rem match --toc-min / --toc-min-sidenotes. var() is invalid in @media. */
   article.article.narrow {
     padding: 5rem 0;
   }
@@ -308,6 +558,7 @@ const items = outline(headings);
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
+    scroll-margin-top: 6rem;
   }
   .reading > article.article {
     grid-column: 2;
@@ -331,6 +582,13 @@ const items = outline(headings);
     min-width: 0;
     margin: 2rem 0;
     color: var(--muted);
+  }
+  nav[data-toc] .toc-progress,
+  nav[data-toc] .toc-title,
+  nav[data-toc] .toc-minutes,
+  nav[data-toc] .toc-dot,
+  nav[data-toc] .toc-lead {
+    display: none;
   }
   nav[data-toc] .eyebrow {
     margin: 0;
@@ -362,43 +620,205 @@ const items = outline(headings);
     color: var(--ink);
     font-weight: 700;
   }
-  nav[data-toc][data-margin] > ol > li > ol {
+
+  nav[data-toc] .toc-shell {
+    display: contents;
+  }
+  nav[data-toc][data-margin] {
+    display: block;
+    color: var(--muted);
+  }
+  nav[data-toc][data-margin] .toc-shell {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    min-height: 100%;
+  }
+  nav[data-toc][data-margin] .eyebrow {
     display: none;
   }
-  nav[data-toc][data-margin] > ol > li:has(> a[aria-current='location']) > ol {
+  nav[data-toc][data-margin] .toc-progress {
+    display: block;
+    position: relative;
+    flex: 0 0 1px;
+    align-self: stretch;
+    width: 1px;
+    min-height: 100%;
+    background: var(--line);
+  }
+  nav[data-toc][data-margin] .toc-progress-line {
+    position: absolute;
+    left: -0.5px;
+    width: 2px;
+    top: var(--window-top, 0px);
+    height: var(--window-height, 0px);
+    background: var(--ink);
+  }
+  nav[data-toc][data-margin] .toc-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 100%;
+    padding: 1.15rem 0 1.15rem 0.85rem;
+  }
+  nav[data-toc][data-margin] .toc-title {
+    display: block;
+    margin: 0;
+    color: var(--ink);
+    font-size: 0.92rem;
+    font-variant: small-caps;
+    letter-spacing: 0.04em;
+    line-height: 1.35;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  nav[data-toc][data-margin] .toc-title[hidden] {
+    display: none;
+  }
+  nav[data-toc][data-margin] .toc-minutes {
+    display: block;
+    margin: 0.35rem 0 0;
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.3;
+  }
+  nav[data-toc][data-margin] .toc-lead {
+    display: block;
+    flex: 0 0 auto;
+    min-height: 0;
+    pointer-events: none;
+  }
+  nav[data-toc][data-margin] .toc-lead[hidden] {
+    display: none;
+  }
+  nav[data-toc] .toc-outline {
+    display: contents;
+  }
+  nav[data-toc][data-margin] .toc-outline {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0.85rem 0 0;
+  }
+  nav[data-toc][data-margin] .toc-outline > ol {
+    display: contents;
+  }
+  nav[data-toc][data-margin] .toc-outline > ol > li {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    flex: 0 0 auto;
+    min-height: 1.7rem;
+    margin: 0;
+  }
+  nav[data-toc][data-margin] .toc-row a {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+  }
+  nav[data-toc][data-margin] .toc-dot {
+    display: block;
+    flex: 0 0 0.38rem;
+    width: 0.38rem;
+    height: 0.38rem;
+    margin-top: 0.38rem;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  nav[data-toc][data-margin] a[aria-current='location'] .toc-dot {
+    background: var(--accent);
+  }
+  nav[data-toc][data-margin] ol ol {
+    margin: 0.25rem 0 0.15rem 0.85rem;
+    padding: 0;
+  }
+  nav[data-toc][data-margin] ol ol .toc-dot {
+    width: 0.28rem;
+    height: 0.28rem;
+    flex-basis: 0.28rem;
+    margin-top: 0.4rem;
+  }
+  nav[data-toc][data-margin] .toc-outline > ol > li > ol {
+    display: none;
+  }
+  nav[data-toc][data-margin] .toc-outline > ol > li:has(> .toc-row > a[aria-current='location']) > ol {
     display: block;
   }
+  nav[data-toc][data-margin] a {
+    font-size: 0.82rem;
+  }
 
-  @media (min-width: 75rem) {
+  @media (hover: hover) and (pointer: fine) {
+    nav[data-toc][data-margin] .toc-title,
+    nav[data-toc][data-margin] .toc-minutes,
+    nav[data-toc][data-margin] .toc-row a > span:not(.toc-dot) {
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    nav[data-toc][data-margin]:hover .toc-title,
+    nav[data-toc][data-margin]:hover .toc-minutes,
+    nav[data-toc][data-margin]:hover .toc-row a > span:not(.toc-dot),
+    nav[data-toc][data-margin]:focus-within .toc-title,
+    nav[data-toc][data-margin]:focus-within .toc-minutes,
+    nav[data-toc][data-margin]:focus-within .toc-row a > span:not(.toc-dot) {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    nav[data-toc][data-margin] .toc-title,
+    nav[data-toc][data-margin] .toc-minutes,
+    nav[data-toc][data-margin] .toc-row a > span:not(.toc-dot) {
+      transition: none;
+    }
+  }
+
+  @media (min-width: 72rem) {
     .reading:not(:has(> article.is-sidenotes)) > nav[data-toc][data-margin] {
       grid-column: 1;
-      grid-row: 1 / span 2;
-      justify-self: end;
+      grid-row: 1 / span 3;
+      justify-self: stretch;
       align-self: start;
       position: sticky;
-      top: 1.5rem;
-      width: var(--toc-width);
-      margin: 0 var(--toc-gap) 0 0;
-      max-height: calc(100vh - 3rem);
+      top: 0;
+      width: auto;
+      height: 100vh;
+      max-height: 100vh;
+      margin: 0;
+      padding: 0 var(--toc-gap) 0 0.75rem;
       overflow: auto;
+      scrollbar-width: none;
+    }
+    .reading:not(:has(> article.is-sidenotes)) > nav[data-toc][data-margin]::-webkit-scrollbar {
+      width: 0;
+      height: 0;
     }
     .reading:not(:has(> article.is-sidenotes)):has(> nav[data-toc][data-margin]) > article.article {
       grid-row: 2;
     }
   }
 
-  @media (min-width: 91rem) {
+  @media (min-width: 88rem) {
     .reading:has(> article.is-sidenotes) > nav[data-toc][data-margin] {
       grid-column: 1;
-      grid-row: 1 / span 2;
-      justify-self: end;
+      grid-row: 1 / span 3;
+      justify-self: stretch;
       align-self: start;
       position: sticky;
-      top: 1.5rem;
-      width: var(--toc-width);
-      margin: 0 var(--toc-gap) 0 0;
-      max-height: calc(100vh - 3rem);
+      top: 0;
+      width: auto;
+      height: 100vh;
+      max-height: 100vh;
+      margin: 0;
+      padding: 0 var(--toc-gap) 0 0.75rem;
       overflow: auto;
+      scrollbar-width: none;
+    }
+    .reading:has(> article.is-sidenotes) > nav[data-toc][data-margin]::-webkit-scrollbar {
+      width: 0;
+      height: 0;
     }
     .reading:has(> article.is-sidenotes):has(> nav[data-toc][data-margin]) > article.article {
       grid-row: 2;
@@ -420,7 +840,9 @@ const items = outline(headings);
       width: auto;
       max-width: none;
       max-height: none;
+      height: auto;
       margin: 2rem 0;
+      padding: 0;
       overflow: visible;
       justify-self: stretch;
       grid-column: 2;
@@ -433,6 +855,7 @@ const items = outline(headings);
     .reading > nav[data-toc],
     .reading:not(:has(> article.is-sidenotes)) > nav[data-toc][data-margin],
     .reading:has(> article.is-sidenotes) > nav[data-toc][data-margin] {
+      display: block;
       grid-row: 2;
     }
     .reading > article.article,
@@ -441,7 +864,38 @@ const items = outline(headings);
       grid-row: 3;
       width: auto;
     }
-    nav[data-toc][data-margin] > ol > li > ol {
+    nav[data-toc] .toc-progress,
+    nav[data-toc] .toc-title,
+    nav[data-toc] .toc-minutes,
+    nav[data-toc] .toc-dot,
+    nav[data-toc] .toc-lead {
+      display: none;
+    }
+    nav[data-toc] .eyebrow {
+      display: block;
+    }
+    nav[data-toc] .toc-shell {
+      display: contents;
+    }
+    nav[data-toc] .toc-panel {
+      padding: 0;
+    }
+    nav[data-toc] .toc-title,
+    nav[data-toc] .toc-minutes,
+    nav[data-toc] .toc-row a > span:not(.toc-dot) {
+      opacity: 1;
+    }
+    nav[data-toc] .toc-outline,
+    nav[data-toc][data-margin] .toc-outline,
+    nav[data-toc][data-margin] .toc-outline > ol,
+    nav[data-toc][data-margin] .toc-outline > ol > li {
+      display: block;
+      min-height: 0;
+    }
+    nav[data-toc][data-margin] .toc-row {
+      display: block;
+    }
+    nav[data-toc][data-margin] .toc-outline > ol > li > ol {
       display: block;
     }
   }
