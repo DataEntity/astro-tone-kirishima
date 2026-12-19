@@ -798,6 +798,9 @@ const readingMinutes = typeof minutes === 'number' && Number.isFinite(minutes) &
     .reading:not(:has(> article.is-sidenotes)):has(> nav[data-toc][data-margin]) > article.article {
       grid-row: 2;
     }
+    .reading:not(:has(> article.is-sidenotes)):has(> nav[data-toc][data-margin]) {
+      grid-template-columns: minmax(0, 1fr) var(--reading-measure) minmax(1.5rem, 10rem);
+    }
   }
 
   @media (min-width: 88rem) {
@@ -823,12 +826,18 @@ const readingMinutes = typeof minutes === 'number' && Number.isFinite(minutes) &
     .reading:has(> article.is-sidenotes):has(> nav[data-toc][data-margin]) > article.article {
       grid-row: 2;
     }
+    .reading:has(> article.is-sidenotes):has(> nav[data-toc][data-margin]) {
+      grid-template-columns: minmax(0, 1fr) var(--reading-measure) minmax(1.25rem, 4rem);
+    }
   }
 
   @media print {
     .reading,
-    .reading:has(> article.is-sidenotes) {
+    .reading:has(> article.is-sidenotes),
+    .reading:not(:has(> article.is-sidenotes)):has(> nav[data-toc][data-margin]),
+    .reading:has(> article.is-sidenotes):has(> nav[data-toc][data-margin]) {
       --reading-measure: min(100% - 2rem, 48rem);
+      grid-template-columns: minmax(0, 1fr) var(--reading-measure) minmax(0, 1fr);
     }
     .reading > header,
     .reading:has(> article.is-sidenotes) > header,
