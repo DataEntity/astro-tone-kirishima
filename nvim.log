@@ -1,0 +1,2 @@
+WRN 2026-12-10T23:45:32.022 ?.89332    server_start:197: Failed to start server: operation not permitted: /var/folders/p8/ty7c_9990c36qwzspz9hmwz80000gn/T/nvim.meursault/KzOgru/nvim.89332.0
+WRN 2026-12-10T23:45:50.897 ?.89668    server_start:197: Failed to start server: operation not permitted: /var/folders/p8/ty7c_9990c36qwzspz9hmwz80000gn/T/nvim.meursault/lLVzDx/nvim.89668.0
