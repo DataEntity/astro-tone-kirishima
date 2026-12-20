@@ -19,7 +19,7 @@ comments: false
 <!-- 拆解死刑最常見的正當化理由：它具有示範性威懾效果（exemplary value）, 能夠阻止潛在犯罪者殺人. -->
 
 
-《對斷頭台的翻譯》(Réflexions sur la guillotine)常被認為寫於 1950 年代中期,是卡繆所創作的論文, 首次出現在 1957 年的《新法國評論》中, 分兩部分刊登, 隨後與 Arthur Koestler、Jean Bloch-Michel 的相關文章一同收入論文集 Réflexions sur la peine capitale. 同年, 卡繆獲得諾貝爾文學獎, 標題為“斷頭台“, 但實際論證了國家暴力的合法性與死刑的存在是否合理[^1]
+《對斷頭台的反思》(Réflexions sur la guillotine)常被認為寫於 1950 年代中期,是卡繆所創作的論文, 首次出現在 1957 年的《新法國評論》中, 分兩部分刊登, 隨後與 Arthur Koestler、Jean Bloch-Michel 的相關文章一同收入論文集 Réflexions sur la peine capitale. 同年, 卡繆獲得諾貝爾文學獎, 標題為“斷頭台“, 但實際論證了國家暴力的合法性與死刑的存在是否合理[^1]
 
 首先, 卡繆不希望自己的反對意見被理解為單純出於感傷或對罪犯的無條件同情, 人類社會的確需要法律, 也需要建立合理的責任與懲罰制度. 但法律最終必須接受一個標準,它是否真正為特定時空中的社會帶來益處?
 
