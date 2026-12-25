@@ -2,7 +2,7 @@
 title: "愛倫坡及其深邃人物心智"
 description: "在閱讀Poe的哥特作品時, 我們總會發覺Poe筆下的敘述者常常像竭力表現出自己並無異樣, 但恰恰是這樣, 反而讓我們越發感受到敘述者的不可靠與逐漸顯露的癲狂. 人物往往試圖通過敘述證明自己的理性, 卻在證明的過程中暴露出自身意識的縫隙"
 locale: zh-cn
-publishedAt: 2026-11-12
+publishedAt: 2026-12-17
 author: Kirishima
 tags:
   - Fragments

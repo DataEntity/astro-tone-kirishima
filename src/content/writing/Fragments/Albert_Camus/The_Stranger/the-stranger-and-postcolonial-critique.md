@@ -2,7 +2,7 @@
 title: '後殖民視角下的"局外人"'
 description: "默爾索在海灘上殺死的阿拉伯人, 始終沒有在小說中獲得姓名. 這種敘事上的缺席意味著什麼? 當一部小說試圖呈現人類普遍的荒誕處境時, 它是否也無意間遮蔽了殖民地的歷史現實?"
 locale: zh-cn
-publishedAt: 2026-11-09
+publishedAt: 2026-12-18
 author: Kirishima
 tags:
   - Fragments
